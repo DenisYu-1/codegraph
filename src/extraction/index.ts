@@ -26,7 +26,7 @@ import { materializeKernelResult } from './kernel';
 import { detectGeneratedFile } from './generated-detection';
 import { detectLanguage, isSourceFile, isLanguageSupported, isFileLevelOnlyLanguage, initGrammars, loadGrammarsForLanguages, readGrammarWasmBytes, isMpegTransportStream, hasMpegTsExtension, MPEG_TS_SNIFF_BYTES, hasGrammarLoadFailure } from './grammars';
 import { loadExtensionOverrides, loadIncludeIgnoredPatterns, loadExcludePatterns, loadIncludePatterns, PROJECT_CONFIG_FILENAME } from '../project-config';
-import { isCodeGraphDataDir } from '../directory';
+import { isCodeGraphDataDir, isCodeGraphDataPath } from '../directory';
 import { logDebug, logWarn } from '../errors';
 import { validatePathWithinRoot, normalizePath, isMissingPathError, escapesRoot } from '../utils';
 import ignore, { Ignore } from 'ignore';
@@ -839,6 +839,7 @@ function collectIncludedFiles(
       const abs = path.join(absDir, entry.name);
       const rel = normalizePath(path.relative(rootDir, abs));
       if (!rel || escapesRoot(rel)) continue;
+      if (isCodeGraphDataPath(rel)) continue;
       if (entry.isSymbolicLink()) {
         try {
           const st = fs.statSync(fs.realpathSync(abs));
@@ -1065,6 +1066,7 @@ function findNestedGitRepos(absDir: string, relPrefix: string): string[] {
       if (!entry.isDirectory()) continue;
       if (entry.name === '.git' || isCodeGraphDataDir(entry.name)) continue;
       const childRel = rel + entry.name + '/';
+      if (isCodeGraphDataPath(childRel)) continue;
       if (defaults.ignores(childRel)) continue;
       queue.push({ abs: path.join(abs, entry.name), rel: childRel, depth: depth + 1 });
     }
@@ -2184,6 +2186,7 @@ function scanDirectoryWalk(
 
       const fullPath = path.join(dir, entry.name);
       const relativePath = normalizePath(path.relative(rootDir, fullPath));
+      if (isCodeGraphDataPath(relativePath)) continue;
 
       if (entry.isSymbolicLink()) {
         try {

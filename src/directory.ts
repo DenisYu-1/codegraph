@@ -48,23 +48,34 @@ export function codeGraphDirName(): string {
   const raw = process.env.CODEGRAPH_DIR?.trim();
   if (!raw) return DEFAULT_CODEGRAPH_DIR;
   const invalid =
-    raw === '.' ||
-    raw.includes('..') ||
-    raw.includes('/') ||
-    raw.includes('\\') ||
-    path.isAbsolute(raw);
+    path.isAbsolute(raw) ||
+    raw.startsWith('/') ||
+    raw.split(/[\\/]/).some(seg => seg === '' || seg === '.' || seg === '..');
   if (invalid) {
     if (!warnedBadDirName) {
       warnedBadDirName = true;
       // stderr only — stdout is the MCP protocol channel.
       console.warn(
         `[codegraph] Ignoring invalid CODEGRAPH_DIR="${raw}" — it must be a plain ` +
-          `directory name (no path separators, no "..", not absolute). Using "${DEFAULT_CODEGRAPH_DIR}".`
+          `relative path (no empty, "." or ".." segments, not absolute). Using "${DEFAULT_CODEGRAPH_DIR}".`
       );
     }
     return DEFAULT_CODEGRAPH_DIR;
   }
-  return raw;
+  // Nested values (`.config/codegraph`) are normalised to forward slashes.
+  return raw.replace(/\\/g, '/');
+}
+
+/**
+ * Is the project-relative path `rel` the active data directory (which may be
+ * nested, e.g. `.config/codegraph`) or inside it? Single-segment names are
+ * already handled by {@link isCodeGraphDataDir}; this covers the nested case.
+ */
+export function isCodeGraphDataPath(rel: string): boolean {
+  const name = codeGraphDirName();
+  if (!name.includes('/')) return false;
+  const r = rel.replace(/\/+$/, '');
+  return r === name || r.startsWith(name + '/');
 }
 
 /**

@@ -592,7 +592,7 @@ describe('CODEGRAPH_DIR override (#636)', () => {
 
     // Anything that isn't a plain segment could escape the project root or
     // clobber it, so it's ignored in favor of the default.
-    it.each(['foo/bar', 'a\\b', '..', '../x', '.', '/abs/path', '   ', ''])(
+    it.each(['..', '../x', 'a/../b', '.', './x', 'a//b', '/abs/path', '   ', ''])(
       'falls back to .codegraph for invalid value %j',
       (bad) => {
         process.env.CODEGRAPH_DIR = bad;
@@ -615,6 +615,27 @@ describe('CODEGRAPH_DIR override (#636)', () => {
         expect(isCodeGraphDataDir(name)).toBe(false);
       }
     });
+  });
+
+  it('accepts a nested relative path and normalises backslashes', () => {
+    process.env.CODEGRAPH_DIR = '.config/codegraph';
+    expect(codeGraphDirName()).toBe('.config/codegraph');
+    process.env.CODEGRAPH_DIR = '.config\\codegraph';
+    expect(codeGraphDirName()).toBe('.config/codegraph');
+  });
+
+  it('nested dir: init writes there, indexing skips it, isInitialized works', async () => {
+    process.env.CODEGRAPH_DIR = '.config/codegraph';
+    fs.writeFileSync(path.join(tempDir, 'app.ts'), 'export function real() {}\n');
+    const cg = await CodeGraph.init(tempDir, { index: true });
+    try {
+      expect(fs.existsSync(path.join(tempDir, '.config', 'codegraph', 'codegraph.db'))).toBe(true);
+      expect(fs.existsSync(path.join(tempDir, '.codegraph'))).toBe(false);
+      expect(CodeGraph.isInitialized(tempDir)).toBe(true);
+      expect(cg.getFiles().map(f => f.path)).toEqual(['app.ts']);
+    } finally {
+      cg.close();
+    }
   });
 
   it('init writes the index under the overridden directory, not .codegraph', () => {
